@@ -2,6 +2,7 @@
 // Galat apa pun TIDAK menggagalkan halaman: data kosong → komponen klien memuat ulang di browser.
 import { createToko, type Model, type PackageList, type Store } from '@bangunweb/toko';
 import { cache } from 'react';
+import { Konfigurasi } from './konfigurasi';
 import { APP_VERSION, KONFIG } from './toko';
 
 export interface DataPublik {
@@ -23,10 +24,17 @@ function tokoServer() {
 }
 
 const ambil = cache(async (): Promise<DataPublik> => {
-  const toko = tokoServer();
+  let toko: ReturnType<typeof tokoServer>;
+  try {
+    toko = tokoServer();
+  } catch (e) {
+    // Isian NEXT_PUBLIC_TOKO_* salah: build tetap jalan, alasannya tampak di log deploy.
+    console.error('[mitra-kit] Sambungan toko salah isi:', e instanceof Error ? e.message : e);
+    return { store: null, paket: null, models: null };
+  }
   const [s, p, m] = await Promise.allSettled([toko.store.get(), toko.store.packages(), toko.store.models()]);
   return {
-    store: s.status === 'fulfilled' ? s.value : null,
+    store: s.status === 'fulfilled' ? Konfigurasi.terapkan(s.value) : null,
     paket: p.status === 'fulfilled' ? p.value : null,
     models: m.status === 'fulfilled' ? m.value : null,
   };
